@@ -21,13 +21,16 @@ class TestAvailableEquipmentAcceptance:
     def test_利用可能な備品を取得_1つ貸し出してから__空いているもだけが返る(self, client):
         tomorrow = (datetime.now() + timedelta(days=1)).strftime('%Y-%m-%d')
         client.post(
-            '/api/equipment/eq_reserved/borrow',
+            '/api/equipment/eq4/borrow',
             json={'borrowed_by': 'PreBorrow', 'due_date': tomorrow}
         )
         response = client.get('/api/equipment/available')
         assert response.status_code == 200
         data = response.get_json()
         assert isinstance(data, list)
+        assert len(data) == 4
+        eq_ids = [item['id'] for item in data]
+        assert 'eq4' not in eq_ids
         for item in data:
             assert item.get('is_available') is True
 
