@@ -146,6 +146,17 @@ def list_overdue_equipment():
     return jsonify(overdue)
 
 
+@equipment_bp.route('/due-soon', methods=['GET'])
+def list_due_soon_equipment():
+    """返却期限が3日以内の備品一覧を取得"""
+    due_soon = [
+        equipment.to_dict()
+        for equipment in equipment_database.values()
+        if equipment.is_due_soon()
+    ]
+    return jsonify(due_soon)
+
+
 @equipment_bp.route('/borrowed-by/<borrower_name>', methods=['GET'])
 def list_borrowed_by(borrower_name):
     """指定した人が借りている備品一覧を取得"""
