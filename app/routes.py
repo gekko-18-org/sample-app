@@ -92,6 +92,7 @@ def return_equipment(equipment_id):
         return jsonify({'error': 'この備品は貸し出されていません'}), 400
 
     borrowed_by = equipment.borrowed_by
+    equipment.borrowed_by = None
     equipment.due_date = None
 
     return jsonify({
