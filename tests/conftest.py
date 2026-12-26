@@ -14,6 +14,7 @@ def app():
     for equipment in equipment_database.values():
         equipment.borrowed_by = None
         equipment.due_date = None
+        equipment.under_repair = False
         equipment.history = []
 
 

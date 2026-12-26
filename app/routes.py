@@ -196,3 +196,25 @@ def extend_due_date(equipment_id):
         'equipment': equipment.to_dict(),
         'previous_due_date': old_due_date
     }), 200
+
+
+@equipment_bp.route('/<equipment_id>/repair', methods=['POST'])
+def start_repair(equipment_id):
+    """備品を修理中にする"""
+    if equipment_id not in equipment_database:
+        return jsonify({'error': '備品が見つかりません'}), 404
+    equipment = equipment_database[equipment_id]
+    if equipment.borrowed_by is not None:
+        return jsonify({'error': 'この備品は貸し出し中です'}), 400
+    equipment.under_repair = True
+    return jsonify({'message': '修理中にしました', 'equipment': equipment.to_dict()})
+
+
+@equipment_bp.route('/<equipment_id>/repair', methods=['DELETE'])
+def finish_repair(equipment_id):
+    """備品の修理を終える"""
+    if equipment_id not in equipment_database:
+        return jsonify({'error': '備品が見つかりません'}), 404
+    equipment = equipment_database[equipment_id]
+    equipment.under_repair = False
+    return jsonify({'message': '修理を終えました', 'equipment': equipment.to_dict()})

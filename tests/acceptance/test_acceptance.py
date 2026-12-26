@@ -253,3 +253,23 @@ class TestEquipmentHistoryAcceptance:
         assert response.status_code == 404
         data = response.get_json()
         assert 'error' in data
+
+
+class TestRepairAcceptance:
+    """Test: 修理中の備品"""
+
+    def test_備品を修理中にする__詳細に修理中と出る(self, client):
+        assert client.post('/api/equipment/eq1/repair').status_code == 200
+        assert client.get('/api/equipment/eq1').get_json()['under_repair'] is True
+
+    def test_修理中の備品を借りる__断る(self, client):
+        client.post('/api/equipment/eq1/repair')
+        response = client.post('/api/equipment/eq1/borrow', json={'borrowed_by': 'Alice'})
+        assert response.status_code == 400
+
+    def test_修理を終えた備品を借りる__借りられる(self, client):
+        tomorrow = (datetime.now() + timedelta(days=1)).strftime('%Y-%m-%d')
+        client.post('/api/equipment/eq1/repair')
+        client.delete('/api/equipment/eq1/repair')
+        response = client.post('/api/equipment/eq1/borrow', json={'borrowed_by': 'Alice', 'due_date': tomorrow})
+        assert response.status_code == 201
