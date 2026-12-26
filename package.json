@@ -1,0 +1,7 @@
+{
+  "name": "sample-app",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test" },
+  "dependencies": { "is-odd": "3.0.1" }
+}
