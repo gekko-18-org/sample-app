@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 class TestEquipmentListAcceptance:
     """Test: 備品一覧を GET /api/equipment で取得"""
 
-    def test_get_equipment_list__returns_200_with_json_array(self, client):
+    def test_備品一覧を取得__200で配列が返る(self, client):
         response = client.get('/api/equipment')
         assert response.status_code == 200
         data = response.get_json()
@@ -18,7 +18,12 @@ class TestEquipmentListAcceptance:
 class TestAvailableEquipmentAcceptance:
     """Test: 利用可能な備品のみを GET /api/equipment/available で取得"""
 
-    def test_get_available_equipment__returns_only_available_items(self, client):
+    def test_利用可能な備品を取得_1つ貸し出してから__空いているもだけが返る(self, client):
+        tomorrow = (datetime.now() + timedelta(days=1)).strftime('%Y-%m-%d')
+        client.post(
+            '/api/equipment/eq_reserved/borrow',
+            json={'borrowed_by': 'PreBorrow', 'due_date': tomorrow}
+        )
         response = client.get('/api/equipment/available')
         assert response.status_code == 200
         data = response.get_json()
@@ -30,7 +35,7 @@ class TestAvailableEquipmentAcceptance:
 class TestBorrowWithValidDateAcceptance:
     """Test: 貸し出す（有効な日付）"""
 
-    def test_borrow_equipment_with_valid_date__returns_201_created(self, client):
+    def test_有効な日付で貸し出す__201で返却情報が返る(self, client):
         tomorrow = (datetime.now() + timedelta(days=1)).strftime('%Y-%m-%d')
         response = client.post(
             '/api/equipment/eq1/borrow',
@@ -45,7 +50,7 @@ class TestBorrowWithValidDateAcceptance:
 class TestBorrowWithPastDateAcceptance:
     """Test: 貸し出す（過去の日付）"""
 
-    def test_borrow_equipment_with_past_date__returns_400_error(self, client):
+    def test_過去の日付で貸し出す__400で拒否される(self, client):
         yesterday = (datetime.now() - timedelta(days=1)).strftime('%Y-%m-%d')
         response = client.post(
             '/api/equipment/eq1/borrow',
@@ -59,14 +64,12 @@ class TestBorrowWithPastDateAcceptance:
 class TestBorrowAlreadyBorrowedAcceptance:
     """Test: 貸し出す（既に貸し出し中）"""
 
-    def test_borrow_already_borrowed_equipment__returns_400_error(self, client):
+    def test_貸し出し中の備品を貸し出す__400で拒否される(self, client):
         tomorrow = (datetime.now() + timedelta(days=1)).strftime('%Y-%m-%d')
-        # First borrow
         client.post(
             '/api/equipment/eq2/borrow',
             json={'borrowed_by': 'Charlie', 'due_date': tomorrow}
         )
-        # Try to borrow again
         response = client.post(
             '/api/equipment/eq2/borrow',
             json={'borrowed_by': 'David', 'due_date': tomorrow}
@@ -79,14 +82,12 @@ class TestBorrowAlreadyBorrowedAcceptance:
 class TestReturnBorrowedEquipmentAcceptance:
     """Test: 返却する（貸し出し中の備品）"""
 
-    def test_return_borrowed_equipment__returns_200_and_becomes_available(self, client):
+    def test_貸し出し中の備品を返却__200で空きになる(self, client):
         tomorrow = (datetime.now() + timedelta(days=1)).strftime('%Y-%m-%d')
-        # Borrow
         client.post(
             '/api/equipment/eq3/borrow',
             json={'borrowed_by': 'Eve', 'due_date': tomorrow}
         )
-        # Return
         response = client.post('/api/equipment/eq3/return')
         assert response.status_code == 200
         data = response.get_json()
@@ -97,7 +98,7 @@ class TestReturnBorrowedEquipmentAcceptance:
 class TestReturnNotBorrowedEquipmentAcceptance:
     """Test: 返却する（貸し出してない備品）"""
 
-    def test_return_not_borrowed_equipment__returns_400_error(self, client):
+    def test_貸し出していない備品を返却__400で拒否される(self, client):
         response = client.post('/api/equipment/eq1/return')
         assert response.status_code == 400
         data = response.get_json()
@@ -107,7 +108,7 @@ class TestReturnNotBorrowedEquipmentAcceptance:
 class TestNonexistentEquipmentAcceptance:
     """Test: 存在しない備品にアクセス"""
 
-    def test_get_nonexistent_equipment__returns_404_not_found(self, client):
+    def test_存在しない備品にアクセス__404が返る(self, client):
         response = client.get('/api/equipment/nonexistent')
         assert response.status_code == 404
         data = response.get_json()
@@ -117,7 +118,7 @@ class TestNonexistentEquipmentAcceptance:
 class TestInvalidJsonAcceptance:
     """Test: 無効な JSON をリクエスト"""
 
-    def test_borrow_with_invalid_json__returns_400_error(self, client):
+    def test_無効なJSONをリクエスト__400で拒否される(self, client):
         response = client.post(
             '/api/equipment/eq1/borrow',
             data='invalid json',

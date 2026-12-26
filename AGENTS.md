@@ -1,60 +1,19 @@
-# AGENTS.md
+# sample-app の開発のきまり
 
-このリポジトリで AI が行う作業と確かめ方を説明します。
+Flask を使った備品管理 API の開発。
 
-## 作業の範囲
+## 命令
+- 準備: `python -m venv .venv && .venv/bin/python -m pip install -r requirements.txt`
+- テスト: `.venv/bin/python -m pytest tests -v`
 
-- **コード変更**: app/ フォルダー内の Flask アプリケーション機能の開発・修正
-- **テスト追加**: tests/ フォルダーへの新しいテストケース追加
-- **ドキュメント**: README や API ドキュメントの更新
+## 期待する動きの例
+`tests/acceptance/` のテストは、人が認めた「こう操作したら、こうなる」の例である。CI が動かし、名前と合否を表にする。
 
-## 確かめ方
+- 機能を足すか変えるときは、作る前に例を表で見せ、認めてもらう。その後で、例をテストにしてから作る。
+- 認められた例を、合格させるために変えない。変えるべきだと思ったら、理由を伝えて聞く。
+- 名前は「操作 → 結果」の形にする。人が、名前だけを読んで分かるように書く。
 
-各 PR の前に、以下の検査を必ず実行します。
-
-### テスト実行
-```bash
-.venv/bin/python -m pytest tests/ -v
-```
-
-すべてのテストが通ることを確認します。
-
-### テストカバレッジ
-```bash
-.venv/bin/python -m pytest tests/ --cov=app --cov-report=term-missing
-```
-
-カバレッジが 95% 以上を維持することを目標とします。
-
-### JUnit XML 出力（CI 用）
-```bash
-.venv/bin/python -m pytest tests/ -v --junitxml=test-results.xml
-```
-
-## 期待する動き（テストケース例）
-
-| ケース | 操作 | 期待する結果 |
-|---|---|---|
-| 1 | 備品一覧を GET /api/equipment で取得 | 200 OK で JSON 配列が返る |
-| 2 | 利用可能な備品のみを GET /api/equipment/available で取得 | 200 OK で、利用可能な備品だけが返る |
-| 3 | 貸し出す（有効な日付） | POST /api/equipment/{id}/borrow で 201 Created、`is_available` が `false` |
-| 4 | 貸し出す（過去の日付） | POST で 400 Bad Request、エラーメッセージが返る |
-| 5 | 貸し出す（既に貸し出し中） | POST で 400 Bad Request、既に貸し出し中とのエラーが返る |
-| 6 | 返却する（貸し出し中の備品） | POST /api/equipment/{id}/return で 200 OK、`is_available` が `true` |
-| 7 | 返却する（貸し出してない備品） | POST で 400 Bad Request、貸し出していないとのエラーが返る |
-| 8 | 存在しない備品にアクセス | GET/POST で 404 Not Found |
-| 9 | 無効な JSON をリクエスト | POST で 400 Bad Request |
-
-## テスト環境
-
-- Python 3.12
-- pytest 7.4.0
-- pytest-cov 4.1.0
-- Flask 3.0.0
-
-テストは `mise install` 後、`.venv` 環境で実行されます。
-
-## 注意事項
-
-- `.github/workflows/` 内の CI ワークフロー定義は、GitHub が直接編集を許可しないため、手動で設定されます。
-- アプリのコード変更はテストが通ることを確認してから commit します。
+## PR を出す前
+1. すべてのテストを動かす。
+2. 差分を読み直し、依頼にない変更が混ぜていないかを見る。
+3. skill `try-to-break` で、別の AI に壊れ方を探させる。見つかった問題はテストにして直す。
