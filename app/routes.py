@@ -1,0 +1,101 @@
+from flask import Blueprint, jsonify, request
+from app.models import equipment_database, Equipment
+from datetime import datetime
+
+equipment_bp = Blueprint('equipment', __name__, url_prefix='/api/equipment')
+
+
+@equipment_bp.route('', methods=['GET'])
+def list_equipment():
+    """備品一覧を取得"""
+    equipment_list = [equipment.to_dict() for equipment in equipment_database.values()]
+    return jsonify(equipment_list)
+
+
+@equipment_bp.route('/<equipment_id>', methods=['GET'])
+def get_equipment(equipment_id):
+    """指定した備品の詳細を取得"""
+    if equipment_id not in equipment_database:
+        return jsonify({'error': '備品が見つかりません'}), 404
+
+    equipment = equipment_database[equipment_id]
+    return jsonify(equipment.to_dict())
+
+
+@equipment_bp.route('/<equipment_id>/borrow', methods=['POST'])
+def borrow_equipment(equipment_id):
+    """備品を貸し出す"""
+    if equipment_id not in equipment_database:
+        return jsonify({'error': '備品が見つかりません'}), 404
+
+    equipment = equipment_database[equipment_id]
+
+    if equipment.borrowed_by is not None:
+        return jsonify({'error': 'この備品は既に貸し出されています'}), 400
+
+    data = request.get_json()
+
+    if not data or 'borrowed_by' not in data or 'due_date' not in data:
+        return jsonify({'error': '借りる人と返却期限を指定してください'}), 400
+
+    borrowed_by = data['borrowed_by']
+    due_date = data['due_date']
+
+    if not borrowed_by or not due_date:
+        return jsonify({'error': '借りる人と返却期限を指定してください'}), 400
+
+    try:
+        datetime.strptime(due_date, '%Y-%m-%d')
+    except ValueError:
+        return jsonify({'error': '返却期限は YYYY-MM-DD 形式で指定してください'}), 400
+
+    equipment.borrowed_by = borrowed_by
+    equipment.due_date = due_date
+
+    return jsonify({
+        'message': '貸し出しました',
+        'equipment': equipment.to_dict()
+    }), 201
+
+
+@equipment_bp.route('/<equipment_id>/return', methods=['POST'])
+def return_equipment(equipment_id):
+    """備品を返却する"""
+    if equipment_id not in equipment_database:
+        return jsonify({'error': '備品が見つかりません'}), 404
+
+    equipment = equipment_database[equipment_id]
+
+    if equipment.borrowed_by is None:
+        return jsonify({'error': 'この備品は貸し出されていません'}), 400
+
+    borrowed_by = equipment.borrowed_by
+    equipment.borrowed_by = None
+    equipment.due_date = None
+
+    return jsonify({
+        'message': f'{borrowed_by}さんから返却を受け付けました',
+        'equipment': equipment.to_dict()
+    }), 200
+
+
+@equipment_bp.route('/available', methods=['GET'])
+def list_available_equipment():
+    """利用可能な備品一覧を取得"""
+    available = [
+        equipment.to_dict()
+        for equipment in equipment_database.values()
+        if equipment.borrowed_by is None
+    ]
+    return jsonify(available)
+
+
+@equipment_bp.route('/borrowed', methods=['GET'])
+def list_borrowed_equipment():
+    """貸し出し中の備品一覧を取得"""
+    borrowed = [
+        equipment.to_dict()
+        for equipment in equipment_database.values()
+        if equipment.borrowed_by is not None
+    ]
+    return jsonify(borrowed)
