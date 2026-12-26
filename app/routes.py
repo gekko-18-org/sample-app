@@ -196,3 +196,12 @@ def extend_due_date(equipment_id):
         'equipment': equipment.to_dict(),
         'previous_due_date': old_due_date
     }), 200
+
+
+@equipment_bp.route('/search', methods=['GET'])
+def search_equipment():
+    """備品を名前で検索"""
+    name = request.args.get('name', '').strip()
+    if not name:
+        return jsonify({'error': '検索する名前を指定してください'}), 400
+    return jsonify([e.to_dict() for e in equipment_database.values() if name.lower() in e.name.lower()])

@@ -253,3 +253,21 @@ class TestEquipmentHistoryAcceptance:
         assert response.status_code == 404
         data = response.get_json()
         assert 'error' in data
+
+
+class TestSearchAcceptance:
+    """Test: 備品を名前で検索"""
+
+    def test_名前の一部で検索する__名前に含む備品だけが出る(self, client):
+        response = client.get('/api/equipment/search', query_string={'name': 'スピ'})
+        assert response.status_code == 200
+        assert [e['id'] for e in response.get_json()] == ['eq2']
+
+    def test_どの備品にもない名前で検索する__空の一覧が出る(self, client):
+        response = client.get('/api/equipment/search', query_string={'name': '自転車'})
+        assert response.status_code == 200
+        assert response.get_json() == []
+
+    def test_名前を入れずに検索する__断る(self, client):
+        assert client.get('/api/equipment/search').status_code == 400
+        assert client.get('/api/equipment/search', query_string={'name': ' '}).status_code == 400
