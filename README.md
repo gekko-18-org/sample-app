@@ -44,6 +44,9 @@ API は `http://localhost:5000` で起動します。
 - **POST** `/api/equipment/<id>/return` - 備品を返却する
 - **POST** `/api/equipment/<id>/extend-due-date` - 備品の返却期限を延長する
 
+#### 貸し出し履歴
+- **GET** `/api/equipment/<id>/history` - 指定した備品の貸し出し履歴を取得
+
 ### 貸し出しリクエスト
 
 ```json
@@ -101,6 +104,44 @@ API は `http://localhost:5000` で起動します。
   "error": "この備品は貸し出されていません"
 }
 ```
+
+### 貸し出し履歴レスポンス
+
+履歴は、貸し出し・返却・返却期限延長の各イベントを時系列で記録します。
+
+**成功レスポンス例（200 OK）：**
+```json
+[
+  {
+    "event_type": "borrowed",
+    "timestamp": "2026-12-20T10:00:00.123456",
+    "borrowed_by": "Alice",
+    "due_date": "2026-12-25"
+  },
+  {
+    "event_type": "returned",
+    "timestamp": "2026-12-24T14:30:00.456789",
+    "returned_by": "Alice"
+  },
+  {
+    "event_type": "borrowed",
+    "timestamp": "2026-12-24T15:00:00.789012",
+    "borrowed_by": "Bob",
+    "due_date": "2026-12-27"
+  },
+  {
+    "event_type": "extended",
+    "timestamp": "2026-12-26T09:00:00.345678",
+    "new_due_date": "2026-12-30",
+    "previous_due_date": "2026-12-27"
+  }
+]
+```
+
+**記録されるイベント：**
+- `borrowed`: 貸し出し時（貸り手、返却期限）
+- `returned`: 返却時（返却者）
+- `extended`: 返却期限延長時（新期限、前期限）
 
 ### 注記
 
