@@ -173,3 +173,83 @@ class TestExtendDueDateAcceptance:
         assert response.status_code == 400
         data = response.get_json()
         assert 'この備品は貸し出されていません' in data['error']
+
+
+class TestEquipmentHistoryAcceptance:
+    """Test: 備品の貸し出し履歴を GET /api/equipment/<id>/history で取得"""
+
+    def test_履歴がない備品を取得__空のリストが返る(self, client):
+        response = client.get('/api/equipment/eq1/history')
+        assert response.status_code == 200
+        data = response.get_json()
+        assert isinstance(data, list)
+        assert len(data) == 0
+
+    def test_貸し出しから返却まで__イベントが記録される(self, client):
+        tomorrow = (datetime.now() + timedelta(days=1)).strftime('%Y-%m-%d')
+        client.post(
+            '/api/equipment/eq2/borrow',
+            json={'borrowed_by': 'Alice', 'due_date': tomorrow}
+        )
+        client.post('/api/equipment/eq2/return')
+
+        response = client.get('/api/equipment/eq2/history')
+        assert response.status_code == 200
+        data = response.get_json()
+        assert len(data) == 2
+        assert data[0]['event_type'] == 'borrowed'
+        assert data[0]['borrowed_by'] == 'Alice'
+        assert data[0]['due_date'] == tomorrow
+        assert data[1]['event_type'] == 'returned'
+        assert data[1]['returned_by'] == 'Alice'
+
+    def test_返却期限延長__イベントが記録される(self, client):
+        tomorrow = (datetime.now() + timedelta(days=1)).strftime('%Y-%m-%d')
+        new_date = (datetime.now() + timedelta(days=10)).strftime('%Y-%m-%d')
+        client.post(
+            '/api/equipment/eq3/borrow',
+            json={'borrowed_by': 'Bob', 'due_date': tomorrow}
+        )
+        client.post(
+            '/api/equipment/eq3/extend-due-date',
+            json={'new_due_date': new_date}
+        )
+
+        response = client.get('/api/equipment/eq3/history')
+        assert response.status_code == 200
+        data = response.get_json()
+        assert len(data) == 2
+        assert data[0]['event_type'] == 'borrowed'
+        assert data[1]['event_type'] == 'extended'
+        assert data[1]['new_due_date'] == new_date
+        assert data[1]['previous_due_date'] == tomorrow
+
+    def test_複数回の貸し出し__全イベントが時系列で記録される(self, client):
+        tomorrow = (datetime.now() + timedelta(days=1)).strftime('%Y-%m-%d')
+        next_week = (datetime.now() + timedelta(days=7)).strftime('%Y-%m-%d')
+        client.post(
+            '/api/equipment/eq4/borrow',
+            json={'borrowed_by': 'Charlie', 'due_date': tomorrow}
+        )
+        client.post('/api/equipment/eq4/return')
+        client.post(
+            '/api/equipment/eq4/borrow',
+            json={'borrowed_by': 'David', 'due_date': next_week}
+        )
+
+        response = client.get('/api/equipment/eq4/history')
+        assert response.status_code == 200
+        data = response.get_json()
+        assert len(data) == 3
+        assert data[0]['event_type'] == 'borrowed'
+        assert data[0]['borrowed_by'] == 'Charlie'
+        assert data[1]['event_type'] == 'returned'
+        assert data[1]['returned_by'] == 'Charlie'
+        assert data[2]['event_type'] == 'borrowed'
+        assert data[2]['borrowed_by'] == 'David'
+
+    def test_存在しない備品の履歴を取得__404が返る(self, client):
+        response = client.get('/api/equipment/nonexistent/history')
+        assert response.status_code == 404
+        data = response.get_json()
+        assert 'error' in data

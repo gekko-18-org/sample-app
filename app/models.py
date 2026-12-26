@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional
+from typing import Optional, List, Dict, Any
 
 
 class Equipment:
@@ -9,6 +9,7 @@ class Equipment:
         self.description = description
         self.borrowed_by: Optional[str] = None
         self.due_date: Optional[str] = None
+        self.history: List[Dict[str, Any]] = []
 
     def to_dict(self):
         return {
@@ -26,6 +27,29 @@ class Equipment:
             return False
         due_date_obj = datetime.strptime(self.due_date, '%Y-%m-%d').date()
         return due_date_obj < datetime.now().date()
+
+    def record_borrow_event(self, borrowed_by: str, due_date: str):
+        self.history.append({
+            'event_type': 'borrowed',
+            'timestamp': datetime.now().isoformat(),
+            'borrowed_by': borrowed_by,
+            'due_date': due_date,
+        })
+
+    def record_return_event(self, returned_by: str):
+        self.history.append({
+            'event_type': 'returned',
+            'timestamp': datetime.now().isoformat(),
+            'returned_by': returned_by,
+        })
+
+    def record_extend_event(self, new_due_date: str, previous_due_date: str):
+        self.history.append({
+            'event_type': 'extended',
+            'timestamp': datetime.now().isoformat(),
+            'new_due_date': new_due_date,
+            'previous_due_date': previous_due_date,
+        })
 
 
 equipment_database = {
