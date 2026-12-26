@@ -1,5 +1,6 @@
 import pytest
 import json
+from datetime import datetime
 from app import create_app
 from app.models import equipment_database, Equipment
 
@@ -211,3 +212,120 @@ class TestBorrowedListUpdates:
         assert len(data) == 4
         equipment_ids = [eq['id'] for eq in data]
         assert 'eq1' not in equipment_ids
+
+
+class TestBorrowValidation:
+    def test_borrow_with_past_date(self, client):
+        response = client.post(
+            '/api/equipment/eq1/borrow',
+            json={
+                'borrowed_by': '田中太郎',
+                'due_date': '2020-01-01'
+            }
+        )
+        assert response.status_code == 400
+        data = json.loads(response.data)
+        assert '今日以降' in data['error']
+
+    def test_borrow_with_whitespace_only_borrowed_by(self, client):
+        response = client.post(
+            '/api/equipment/eq1/borrow',
+            json={
+                'borrowed_by': '   ',
+                'due_date': '2026-12-31'
+            }
+        )
+        assert response.status_code == 400
+        data = json.loads(response.data)
+        assert '空白以外の文字' in data['error']
+
+    def test_borrow_with_empty_borrowed_by(self, client):
+        response = client.post(
+            '/api/equipment/eq1/borrow',
+            json={
+                'borrowed_by': '',
+                'due_date': '2026-12-31'
+            }
+        )
+        assert response.status_code == 400
+        data = json.loads(response.data)
+        assert '空白以外の文字' in data['error']
+
+    def test_borrow_with_integer_borrowed_by(self, client):
+        response = client.post(
+            '/api/equipment/eq1/borrow',
+            json={
+                'borrowed_by': 123,
+                'due_date': '2026-12-31'
+            }
+        )
+        assert response.status_code == 400
+        data = json.loads(response.data)
+        assert '文字列' in data['error']
+
+    def test_borrow_with_integer_due_date(self, client):
+        response = client.post(
+            '/api/equipment/eq1/borrow',
+            json={
+                'borrowed_by': '田中太郎',
+                'due_date': 20261231
+            }
+        )
+        assert response.status_code == 400
+        data = json.loads(response.data)
+        assert '文字列' in data['error']
+
+    def test_borrow_with_list_body(self, client):
+        response = client.post(
+            '/api/equipment/eq1/borrow',
+            json=['田中太郎', '2026-12-31']
+        )
+        assert response.status_code == 400
+        data = json.loads(response.data)
+        assert 'JSON オブジェクト' in data['error']
+
+    def test_borrow_with_malformed_json(self, client):
+        response = client.post(
+            '/api/equipment/eq1/borrow',
+            data='{invalid json}',
+            content_type='application/json'
+        )
+        assert response.status_code == 400
+        data = json.loads(response.data)
+        assert 'JSON オブジェクト' in data['error']
+
+    def test_borrow_with_today_date(self, client):
+        response = client.post(
+            '/api/equipment/eq1/borrow',
+            json={
+                'borrowed_by': '田中太郎',
+                'due_date': datetime.now().strftime('%Y-%m-%d')
+            }
+        )
+        assert response.status_code == 201
+        data = json.loads(response.data)
+        assert data['equipment']['borrowed_by'] == '田中太郎'
+
+    def test_borrow_with_future_date(self, client):
+        response = client.post(
+            '/api/equipment/eq1/borrow',
+            json={
+                'borrowed_by': '田中太郎',
+                'due_date': '2099-12-31'
+            }
+        )
+        assert response.status_code == 201
+        data = json.loads(response.data)
+        assert data['equipment']['due_date'] == '2099-12-31'
+
+    def test_borrow_with_valid_borrowed_by_name(self, client):
+        response = client.post(
+            '/api/equipment/eq1/borrow',
+            json={
+                'borrowed_by': '田中太郎',
+                'due_date': '2026-12-31'
+            }
+        )
+        assert response.status_code == 201
+        data = json.loads(response.data)
+        assert data['equipment']['borrowed_by'] == '田中太郎'

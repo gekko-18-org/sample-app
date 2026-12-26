@@ -33,21 +33,39 @@ def borrow_equipment(equipment_id):
     if equipment.borrowed_by is not None:
         return jsonify({'error': 'この備品は既に貸し出されています'}), 400
 
-    data = request.get_json()
+    try:
+        data = request.get_json(force=False)
+    except Exception:
+        return jsonify({'error': 'リクエスト本文は JSON オブジェクトで指定してください'}), 400
 
-    if not data or 'borrowed_by' not in data or 'due_date' not in data:
+    if not isinstance(data, dict):
+        return jsonify({'error': 'リクエスト本文は JSON オブジェクトで指定してください'}), 400
+
+    if 'borrowed_by' not in data or 'due_date' not in data:
         return jsonify({'error': '借りる人と返却期限を指定してください'}), 400
 
     borrowed_by = data['borrowed_by']
     due_date = data['due_date']
 
-    if not borrowed_by or not due_date:
-        return jsonify({'error': '借りる人と返却期限を指定してください'}), 400
+    if not isinstance(borrowed_by, str):
+        return jsonify({'error': '借りる人は文字列で指定してください'}), 400
+
+    if not isinstance(due_date, str):
+        return jsonify({'error': '返却期限は文字列で指定してください'}), 400
+
+    if not borrowed_by or not borrowed_by.strip():
+        return jsonify({'error': '借りる人に空白以外の文字を指定してください'}), 400
+
+    if not due_date:
+        return jsonify({'error': '返却期限を指定してください'}), 400
 
     try:
-        datetime.strptime(due_date, '%Y-%m-%d')
+        due_date_obj = datetime.strptime(due_date, '%Y-%m-%d')
     except ValueError:
         return jsonify({'error': '返却期限は YYYY-MM-DD 形式で指定してください'}), 400
+
+    if due_date_obj.date() < datetime.now().date():
+        return jsonify({'error': '返却期限は今日以降の日付を指定してください'}), 400
 
     equipment.borrowed_by = borrowed_by
     equipment.due_date = due_date
