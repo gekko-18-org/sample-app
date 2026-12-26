@@ -1,6 +1,7 @@
 from flask import Blueprint, jsonify, request
 from app.models import equipment_database, Equipment
 from datetime import datetime
+import re
 
 equipment_bp = Blueprint('equipment', __name__, url_prefix='/api/equipment')
 
@@ -58,6 +59,9 @@ def borrow_equipment(equipment_id):
 
     if not due_date:
         return jsonify({'error': '返却期限を指定してください'}), 400
+
+    if not re.match(r'^\d{4}-\d{2}-\d{2}$', due_date):
+        return jsonify({'error': '返却期限は YYYY-MM-DD 形式で指定してください'}), 400
 
     try:
         due_date_obj = datetime.strptime(due_date, '%Y-%m-%d')

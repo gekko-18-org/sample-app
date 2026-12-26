@@ -1,6 +1,6 @@
 import pytest
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from app import create_app
 from app.models import equipment_database, Equipment
 
@@ -63,17 +63,18 @@ class TestEquipmentList:
 
 class TestBorrowEquipment:
     def test_borrow_equipment(self, client):
+        future_date = (datetime.now() + timedelta(days=10)).strftime('%Y-%m-%d')
         response = client.post(
             '/api/equipment/eq1/borrow',
             json={
                 'borrowed_by': '田中太郎',
-                'due_date': '2026-12-31'
+                'due_date': future_date
             }
         )
         assert response.status_code == 201
         data = json.loads(response.data)
         assert data['equipment']['borrowed_by'] == '田中太郎'
-        assert data['equipment']['due_date'] == '2026-12-31'
+        assert data['equipment']['due_date'] == future_date
         assert data['equipment']['is_available'] is False
 
     def test_borrow_equipment_missing_fields(self, client):
@@ -98,11 +99,12 @@ class TestBorrowEquipment:
         assert 'YYYY-MM-DD' in data['error']
 
     def test_borrow_already_borrowed_equipment(self, client):
+        future_date = (datetime.now() + timedelta(days=10)).strftime('%Y-%m-%d')
         client.post(
             '/api/equipment/eq1/borrow',
             json={
                 'borrowed_by': '田中太郎',
-                'due_date': '2026-12-31'
+                'due_date': future_date
             }
         )
 
@@ -110,7 +112,7 @@ class TestBorrowEquipment:
             '/api/equipment/eq1/borrow',
             json={
                 'borrowed_by': '佐藤花子',
-                'due_date': '2027-01-15'
+                'due_date': (datetime.now() + timedelta(days=15)).strftime('%Y-%m-%d')
             }
         )
         assert response.status_code == 400
@@ -118,11 +120,12 @@ class TestBorrowEquipment:
         assert '既に貸し出されています' in data['error']
 
     def test_borrow_nonexistent_equipment(self, client):
+        future_date = (datetime.now() + timedelta(days=10)).strftime('%Y-%m-%d')
         response = client.post(
             '/api/equipment/eq999/borrow',
             json={
                 'borrowed_by': '田中太郎',
-                'due_date': '2026-12-31'
+                'due_date': future_date
             }
         )
         assert response.status_code == 404
@@ -130,11 +133,12 @@ class TestBorrowEquipment:
 
 class TestReturnEquipment:
     def test_return_equipment(self, client):
+        future_date = (datetime.now() + timedelta(days=10)).strftime('%Y-%m-%d')
         client.post(
             '/api/equipment/eq1/borrow',
             json={
                 'borrowed_by': '田中太郎',
-                'due_date': '2026-12-31'
+                'due_date': future_date
             }
         )
 
@@ -157,11 +161,12 @@ class TestReturnEquipment:
         assert response.status_code == 404
 
     def test_borrow_and_return_cycle(self, client):
+        future_date = (datetime.now() + timedelta(days=8)).strftime('%Y-%m-%d')
         borrow_response = client.post(
             '/api/equipment/eq2/borrow',
             json={
                 'borrowed_by': '佐藤花子',
-                'due_date': '2026-12-28'
+                'due_date': future_date
             }
         )
         assert borrow_response.status_code == 201
@@ -169,11 +174,12 @@ class TestReturnEquipment:
         return_response = client.post('/api/equipment/eq2/return')
         assert return_response.status_code == 200
 
+        future_date2 = (datetime.now() + timedelta(days=10)).strftime('%Y-%m-%d')
         borrow_again = client.post(
             '/api/equipment/eq2/borrow',
             json={
                 'borrowed_by': '鈴木次郎',
-                'due_date': '2026-12-30'
+                'due_date': future_date2
             }
         )
         assert borrow_again.status_code == 201
@@ -185,11 +191,12 @@ class TestBorrowedListUpdates:
     def test_borrowed_list_updates_after_borrow(self, client):
         client.get('/api/equipment/borrowed')
 
+        future_date = (datetime.now() + timedelta(days=10)).strftime('%Y-%m-%d')
         client.post(
             '/api/equipment/eq1/borrow',
             json={
                 'borrowed_by': '田中太郎',
-                'due_date': '2026-12-31'
+                'due_date': future_date
             }
         )
 
@@ -199,11 +206,12 @@ class TestBorrowedListUpdates:
         assert data[0]['id'] == 'eq1'
 
     def test_available_list_updates_after_borrow(self, client):
+        future_date = (datetime.now() + timedelta(days=10)).strftime('%Y-%m-%d')
         client.post(
             '/api/equipment/eq1/borrow',
             json={
                 'borrowed_by': '田中太郎',
-                'due_date': '2026-12-31'
+                'due_date': future_date
             }
         )
 
@@ -228,11 +236,12 @@ class TestBorrowValidation:
         assert '今日以降' in data['error']
 
     def test_borrow_with_whitespace_only_borrowed_by(self, client):
+        future_date = (datetime.now() + timedelta(days=10)).strftime('%Y-%m-%d')
         response = client.post(
             '/api/equipment/eq1/borrow',
             json={
                 'borrowed_by': '   ',
-                'due_date': '2026-12-31'
+                'due_date': future_date
             }
         )
         assert response.status_code == 400
@@ -240,11 +249,12 @@ class TestBorrowValidation:
         assert '空白以外の文字' in data['error']
 
     def test_borrow_with_empty_borrowed_by(self, client):
+        future_date = (datetime.now() + timedelta(days=10)).strftime('%Y-%m-%d')
         response = client.post(
             '/api/equipment/eq1/borrow',
             json={
                 'borrowed_by': '',
-                'due_date': '2026-12-31'
+                'due_date': future_date
             }
         )
         assert response.status_code == 400
@@ -252,11 +262,12 @@ class TestBorrowValidation:
         assert '空白以外の文字' in data['error']
 
     def test_borrow_with_integer_borrowed_by(self, client):
+        future_date = (datetime.now() + timedelta(days=10)).strftime('%Y-%m-%d')
         response = client.post(
             '/api/equipment/eq1/borrow',
             json={
                 'borrowed_by': 123,
-                'due_date': '2026-12-31'
+                'due_date': future_date
             }
         )
         assert response.status_code == 400
@@ -307,25 +318,63 @@ class TestBorrowValidation:
         assert data['equipment']['borrowed_by'] == '田中太郎'
 
     def test_borrow_with_future_date(self, client):
+        future_date = (datetime.now() + timedelta(days=100)).strftime('%Y-%m-%d')
         response = client.post(
             '/api/equipment/eq1/borrow',
             json={
                 'borrowed_by': '田中太郎',
-                'due_date': '2099-12-31'
+                'due_date': future_date
             }
         )
         assert response.status_code == 201
         data = json.loads(response.data)
-        assert data['equipment']['due_date'] == '2099-12-31'
+        assert data['equipment']['due_date'] == future_date
 
     def test_borrow_with_valid_borrowed_by_name(self, client):
+        future_date = (datetime.now() + timedelta(days=10)).strftime('%Y-%m-%d')
         response = client.post(
             '/api/equipment/eq1/borrow',
             json={
                 'borrowed_by': '田中太郎',
-                'due_date': '2026-12-31'
+                'due_date': future_date
             }
         )
         assert response.status_code == 201
         data = json.loads(response.data)
         assert data['equipment']['borrowed_by'] == '田中太郎'
+
+    def test_borrow_with_malformed_date_format_no_leading_zero_month(self, client):
+        response = client.post(
+            '/api/equipment/eq1/borrow',
+            json={
+                'borrowed_by': '田中太郎',
+                'due_date': '2027-1-05'
+            }
+        )
+        assert response.status_code == 400
+        data = json.loads(response.data)
+        assert 'YYYY-MM-DD' in data['error']
+
+    def test_borrow_with_malformed_date_format_no_leading_zero_day(self, client):
+        response = client.post(
+            '/api/equipment/eq1/borrow',
+            json={
+                'borrowed_by': '田中太郎',
+                'due_date': '2027-01-5'
+            }
+        )
+        assert response.status_code == 400
+        data = json.loads(response.data)
+        assert 'YYYY-MM-DD' in data['error']
+
+    def test_borrow_with_malformed_date_format_no_leading_zeros(self, client):
+        response = client.post(
+            '/api/equipment/eq1/borrow',
+            json={
+                'borrowed_by': '田中太郎',
+                'due_date': '2027-1-5'
+            }
+        )
+        assert response.status_code == 400
+        data = json.loads(response.data)
+        assert 'YYYY-MM-DD' in data['error']
