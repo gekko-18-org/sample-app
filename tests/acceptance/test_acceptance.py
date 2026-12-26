@@ -2,6 +2,7 @@
 import pytest
 import json
 from datetime import datetime, timedelta
+from unittest.mock import patch
 
 
 class TestEquipmentListAcceptance:
@@ -130,3 +131,45 @@ class TestInvalidJsonAcceptance:
         assert response.status_code == 400
         data = response.get_json()
         assert 'error' in data
+
+
+class TestOverdueEquipmentAcceptance:
+    """Test: 返却期限を過ぎた備品の一覧を GET /api/equipment/overdue で取得"""
+
+    def test_返却期限を過ぎた備品を取得_空のリストが返る(self, client):
+        response = client.get('/api/equipment/overdue')
+        assert response.status_code == 200
+        data = response.get_json()
+        assert isinstance(data, list)
+        assert len(data) == 0
+
+
+class TestExtendDueDateAcceptance:
+    """Test: 返却期限を延長する"""
+
+    def test_返却期限を延長_貸し出し中の備品を延長__200で延長情報が返る(self, client):
+        future_date = (datetime.now() + timedelta(days=5)).strftime('%Y-%m-%d')
+        client.post(
+            '/api/equipment/eq3/borrow',
+            json={'borrowed_by': 'ExtendUser', 'due_date': future_date}
+        )
+        new_date = (datetime.now() + timedelta(days=10)).strftime('%Y-%m-%d')
+        response = client.post(
+            '/api/equipment/eq3/extend-due-date',
+            json={'new_due_date': new_date}
+        )
+        assert response.status_code == 200
+        data = response.get_json()
+        assert data['equipment']['due_date'] == new_date
+        assert data['equipment']['is_overdue'] is False
+        assert data['previous_due_date'] == future_date
+
+    def test_返却期限を延長_貸し出してない備品を延長__400で拒否される(self, client):
+        new_date = (datetime.now() + timedelta(days=10)).strftime('%Y-%m-%d')
+        response = client.post(
+            '/api/equipment/eq1/extend-due-date',
+            json={'new_due_date': new_date}
+        )
+        assert response.status_code == 400
+        data = response.get_json()
+        assert 'この備品は貸し出されていません' in data['error']

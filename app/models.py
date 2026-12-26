@@ -18,7 +18,14 @@ class Equipment:
             'borrowed_by': self.borrowed_by,
             'due_date': self.due_date,
             'is_available': self.borrowed_by is None,
+            'is_overdue': self.is_overdue(),
         }
+
+    def is_overdue(self) -> bool:
+        if self.borrowed_by is None or self.due_date is None:
+            return False
+        due_date_obj = datetime.strptime(self.due_date, '%Y-%m-%d').date()
+        return due_date_obj < datetime.now().date()
 
 
 equipment_database = {

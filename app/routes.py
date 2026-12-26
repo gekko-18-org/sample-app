@@ -121,3 +121,65 @@ def list_borrowed_equipment():
         if equipment.borrowed_by is not None
     ]
     return jsonify(borrowed)
+
+
+@equipment_bp.route('/overdue', methods=['GET'])
+def list_overdue_equipment():
+    """返却期限を過ぎた備品一覧を取得"""
+    overdue = [
+        equipment.to_dict()
+        for equipment in equipment_database.values()
+        if equipment.is_overdue()
+    ]
+    return jsonify(overdue)
+
+
+@equipment_bp.route('/<equipment_id>/extend-due-date', methods=['POST'])
+def extend_due_date(equipment_id):
+    """備品の返却期限を延長する"""
+    if equipment_id not in equipment_database:
+        return jsonify({'error': '備品が見つかりません'}), 404
+
+    equipment = equipment_database[equipment_id]
+
+    if equipment.borrowed_by is None:
+        return jsonify({'error': 'この備品は貸し出されていません'}), 400
+
+    try:
+        data = request.get_json(force=False)
+    except Exception:
+        return jsonify({'error': 'リクエスト本文は JSON オブジェクトで指定してください'}), 400
+
+    if not isinstance(data, dict):
+        return jsonify({'error': 'リクエスト本文は JSON オブジェクトで指定してください'}), 400
+
+    if 'new_due_date' not in data:
+        return jsonify({'error': '新しい返却期限を指定してください'}), 400
+
+    new_due_date = data['new_due_date']
+
+    if not isinstance(new_due_date, str):
+        return jsonify({'error': '返却期限は文字列で指定してください'}), 400
+
+    if not new_due_date:
+        return jsonify({'error': '返却期限を指定してください'}), 400
+
+    if not re.match(r'^\d{4}-\d{2}-\d{2}$', new_due_date):
+        return jsonify({'error': '返却期限は YYYY-MM-DD 形式で指定してください'}), 400
+
+    try:
+        new_due_date_obj = datetime.strptime(new_due_date, '%Y-%m-%d')
+    except ValueError:
+        return jsonify({'error': '返却期限は YYYY-MM-DD 形式で指定してください'}), 400
+
+    if new_due_date_obj.date() < datetime.now().date():
+        return jsonify({'error': '返却期限は今日以降の日付を指定してください'}), 400
+
+    old_due_date = equipment.due_date
+    equipment.due_date = new_due_date
+
+    return jsonify({
+        'message': '返却期限を延長しました',
+        'equipment': equipment.to_dict(),
+        'previous_due_date': old_due_date
+    }), 200
