@@ -1,6 +1,6 @@
 from flask import Blueprint, jsonify, request
 from app.models import equipment_database, Equipment
-from datetime import datetime
+from datetime import datetime, timedelta
 import re
 
 equipment_bp = Blueprint('equipment', __name__, url_prefix='/api/equipment')
@@ -70,6 +70,9 @@ def borrow_equipment(equipment_id):
 
     if due_date_obj.date() < datetime.now().date():
         return jsonify({'error': '返却期限は今日以降の日付を指定してください'}), 400
+
+    if due_date_obj.date() > datetime.now().date() + timedelta(days=365):
+        return jsonify({'error': '返却期限は 1 年先までで指定してください'}), 400
 
     equipment.borrowed_by = borrowed_by
     equipment.due_date = due_date

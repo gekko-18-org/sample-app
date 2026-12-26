@@ -253,3 +253,14 @@ class TestEquipmentHistoryAcceptance:
         assert response.status_code == 404
         data = response.get_json()
         assert 'error' in data
+
+
+class TestBorrowPeriodAcceptance:
+    """Test: 貸し出しの期間は 1 年先まで"""
+
+    def test_1年以内の期限で借りる__借りられる(self, client):
+        assert client.post('/api/equipment/eq1/borrow', json={'borrowed_by': 'Alice', 'due_date': '2027-12-01'}).status_code == 201
+
+    def test_1年より先の期限で借りる__断る(self, client):
+        assert client.post('/api/equipment/eq1/borrow', json={'borrowed_by': 'Alice', 'due_date': '2028-01-15'}).status_code == 400
+        assert client.get('/api/equipment/eq1').get_json()['is_available'] is True
