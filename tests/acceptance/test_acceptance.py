@@ -255,6 +255,39 @@ class TestEquipmentHistoryAcceptance:
         assert 'error' in data
 
 
+class TestDueSoonEquipmentAcceptance:
+    """Test: 返却期限が7日以内の備品を GET /api/equipment/due-soon で取得"""
+
+    def test_返却期限が7日以内の備品を取得_複数貸し出してから_7日以内のもだけが返る(self, client):
+        today = datetime.now()
+        due_in_1_day = (today + timedelta(days=1)).strftime('%Y-%m-%d')
+        due_in_7_days = (today + timedelta(days=7)).strftime('%Y-%m-%d')
+        due_in_8_days = (today + timedelta(days=8)).strftime('%Y-%m-%d')
+
+        client.post(
+            '/api/equipment/eq1/borrow',
+            json={'borrowed_by': 'Alice', 'due_date': due_in_1_day}
+        )
+        client.post(
+            '/api/equipment/eq2/borrow',
+            json={'borrowed_by': 'Bob', 'due_date': due_in_7_days}
+        )
+        client.post(
+            '/api/equipment/eq3/borrow',
+            json={'borrowed_by': 'Charlie', 'due_date': due_in_8_days}
+        )
+
+        response = client.get('/api/equipment/due-soon')
+        assert response.status_code == 200
+        data = response.get_json()
+        assert isinstance(data, list)
+        assert len(data) == 2
+        eq_ids = [item['id'] for item in data]
+        assert 'eq1' in eq_ids
+        assert 'eq2' in eq_ids
+        assert 'eq3' not in eq_ids
+
+
 class TestBorrowerEquipmentAcceptance:
     """Test: ある人が借りている備品を GET /api/equipment/borrowed-by/<borrower_name> で取得"""
 
