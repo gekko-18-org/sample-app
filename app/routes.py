@@ -73,6 +73,7 @@ def borrow_equipment(equipment_id):
 
     equipment.borrowed_by = borrowed_by
     equipment.due_date = due_date
+    equipment.record_borrow_event(borrowed_by, due_date)
 
     return jsonify({
         'message': '貸し出しました',
@@ -94,11 +95,22 @@ def return_equipment(equipment_id):
     borrowed_by = equipment.borrowed_by
     equipment.borrowed_by = None
     equipment.due_date = None
+    equipment.record_return_event(borrowed_by)
 
     return jsonify({
         'message': f'{borrowed_by}さんから返却を受け付けました',
         'equipment': equipment.to_dict()
     }), 200
+
+
+@equipment_bp.route('/<equipment_id>/history', methods=['GET'])
+def get_equipment_history(equipment_id):
+    """指定した備品の貸し出し履歴を取得"""
+    if equipment_id not in equipment_database:
+        return jsonify({'error': '備品が見つかりません'}), 404
+
+    equipment = equipment_database[equipment_id]
+    return jsonify(equipment.history)
 
 
 @equipment_bp.route('/available', methods=['GET'])
@@ -177,6 +189,7 @@ def extend_due_date(equipment_id):
 
     old_due_date = equipment.due_date
     equipment.due_date = new_due_date
+    equipment.record_extend_event(new_due_date, old_due_date)
 
     return jsonify({
         'message': '返却期限を延長しました',
