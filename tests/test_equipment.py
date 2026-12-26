@@ -1,6 +1,7 @@
 import pytest
 import json
 from datetime import datetime, timedelta
+from unittest.mock import patch
 from app import create_app
 from app.models import equipment_database, Equipment
 
@@ -378,3 +379,155 @@ class TestBorrowValidation:
         assert response.status_code == 400
         data = json.loads(response.data)
         assert 'YYYY-MM-DD' in data['error']
+
+
+class TestOverdueEquipment:
+    def test_list_overdue_equipment_with_future_date(self, client):
+        future_date = (datetime.now() + timedelta(days=5)).strftime('%Y-%m-%d')
+        client.post(
+            '/api/equipment/eq1/borrow',
+            json={
+                'borrowed_by': '田中太郎',
+                'due_date': future_date
+            }
+        )
+
+        response = client.get('/api/equipment/overdue')
+        assert response.status_code == 200
+        data = json.loads(response.data)
+        assert len(data) == 0
+
+    def test_list_overdue_equipment_empty(self, client):
+        response = client.get('/api/equipment/overdue')
+        assert response.status_code == 200
+        data = json.loads(response.data)
+        assert len(data) == 0
+        assert isinstance(data, list)
+
+
+class TestExtendDueDate:
+    def test_extend_due_date_success(self, client):
+        future_date = (datetime.now() + timedelta(days=5)).strftime('%Y-%m-%d')
+        client.post(
+            '/api/equipment/eq1/borrow',
+            json={
+                'borrowed_by': '田中太郎',
+                'due_date': future_date
+            }
+        )
+
+        new_date = (datetime.now() + timedelta(days=10)).strftime('%Y-%m-%d')
+        response = client.post(
+            '/api/equipment/eq1/extend-due-date',
+            json={'new_due_date': new_date}
+        )
+        assert response.status_code == 200
+        data = json.loads(response.data)
+        assert data['equipment']['due_date'] == new_date
+        assert data['equipment']['is_overdue'] is False
+        assert data['previous_due_date'] == future_date
+
+    def test_extend_due_date_not_borrowed(self, client):
+        new_date = (datetime.now() + timedelta(days=10)).strftime('%Y-%m-%d')
+        response = client.post(
+            '/api/equipment/eq1/extend-due-date',
+            json={'new_due_date': new_date}
+        )
+        assert response.status_code == 400
+        data = json.loads(response.data)
+        assert '貸し出されていません' in data['error']
+
+    def test_extend_due_date_nonexistent_equipment(self, client):
+        new_date = (datetime.now() + timedelta(days=10)).strftime('%Y-%m-%d')
+        response = client.post(
+            '/api/equipment/eq999/extend-due-date',
+            json={'new_due_date': new_date}
+        )
+        assert response.status_code == 404
+        data = json.loads(response.data)
+        assert 'error' in data
+
+    def test_extend_due_date_with_past_date(self, client):
+        future_date = (datetime.now() + timedelta(days=5)).strftime('%Y-%m-%d')
+        client.post(
+            '/api/equipment/eq1/borrow',
+            json={
+                'borrowed_by': '田中太郎',
+                'due_date': future_date
+            }
+        )
+
+        past_date = (datetime.now() - timedelta(days=1)).strftime('%Y-%m-%d')
+        response = client.post(
+            '/api/equipment/eq1/extend-due-date',
+            json={'new_due_date': past_date}
+        )
+        assert response.status_code == 400
+        data = json.loads(response.data)
+        assert '今日以降' in data['error']
+
+    def test_extend_due_date_with_invalid_format(self, client):
+        future_date = (datetime.now() + timedelta(days=5)).strftime('%Y-%m-%d')
+        client.post(
+            '/api/equipment/eq1/borrow',
+            json={
+                'borrowed_by': '田中太郎',
+                'due_date': future_date
+            }
+        )
+
+        response = client.post(
+            '/api/equipment/eq1/extend-due-date',
+            json={'new_due_date': '31-12-2026'}
+        )
+        assert response.status_code == 400
+        data = json.loads(response.data)
+        assert 'YYYY-MM-DD' in data['error']
+
+    def test_extend_due_date_missing_field(self, client):
+        future_date = (datetime.now() + timedelta(days=5)).strftime('%Y-%m-%d')
+        client.post(
+            '/api/equipment/eq1/borrow',
+            json={
+                'borrowed_by': '田中太郎',
+                'due_date': future_date
+            }
+        )
+
+        response = client.post(
+            '/api/equipment/eq1/extend-due-date',
+            json={}
+        )
+        assert response.status_code == 400
+        data = json.loads(response.data)
+        assert '新しい返却期限を指定してください' in data['error']
+
+    def test_extend_due_date_multiple_times(self, client):
+        future_date = (datetime.now() + timedelta(days=5)).strftime('%Y-%m-%d')
+        client.post(
+            '/api/equipment/eq1/borrow',
+            json={
+                'borrowed_by': '田中太郎',
+                'due_date': future_date
+            }
+        )
+
+        new_date_1 = (datetime.now() + timedelta(days=10)).strftime('%Y-%m-%d')
+        response1 = client.post(
+            '/api/equipment/eq1/extend-due-date',
+            json={'new_due_date': new_date_1}
+        )
+        assert response1.status_code == 200
+        data1 = json.loads(response1.data)
+        assert data1['equipment']['due_date'] == new_date_1
+        assert data1['previous_due_date'] == future_date
+
+        new_date_2 = (datetime.now() + timedelta(days=15)).strftime('%Y-%m-%d')
+        response2 = client.post(
+            '/api/equipment/eq1/extend-due-date',
+            json={'new_due_date': new_date_2}
+        )
+        assert response2.status_code == 200
+        data2 = json.loads(response2.data)
+        assert data2['equipment']['due_date'] == new_date_2
+        assert data2['previous_due_date'] == new_date_1

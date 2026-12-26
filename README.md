@@ -36,11 +36,13 @@ API は `http://localhost:5000` で起動します。
 - **GET** `/api/equipment` - すべての備品を取得
 - **GET** `/api/equipment/available` - 利用可能な備品のみ取得
 - **GET** `/api/equipment/borrowed` - 貸し出し中の備品のみ取得
+- **GET** `/api/equipment/overdue` - 返却期限を過ぎた備品のみ取得
 - **GET** `/api/equipment/<id>` - 指定した備品の詳細を取得
 
 #### 貸し出し・返却
 - **POST** `/api/equipment/<id>/borrow` - 備品を貸し出す
 - **POST** `/api/equipment/<id>/return` - 備品を返却する
+- **POST** `/api/equipment/<id>/extend-due-date` - 備品の返却期限を延長する
 
 ### 貸し出しリクエスト
 
@@ -60,6 +62,43 @@ API は `http://localhost:5000` で起動します。
 ```json
 {
   "error": "返却期限は今日以降の日付を指定してください"
+}
+```
+
+### 返却期限延長リクエスト
+
+```json
+{
+  "new_due_date": "2026-12-31"
+}
+```
+
+**バリデーション：**
+- `new_due_date`: 文字列で `YYYY-MM-DD` 形式、かつ今日以降の日付が必須
+- 貸し出し中の備品のみ対象
+- リクエスト本文は JSON オブジェクト形式で必須
+
+**成功レスポンス例（200 OK）：**
+```json
+{
+  "message": "返却期限を延長しました",
+  "equipment": {
+    "id": "eq1",
+    "name": "プロジェクタ",
+    "description": "HD対応プロジェクタ",
+    "borrowed_by": "田中太郎",
+    "due_date": "2026-12-31",
+    "is_available": false,
+    "is_overdue": false
+  },
+  "previous_due_date": "2026-12-25"
+}
+```
+
+**エラーレスポンス例：**
+```json
+{
+  "error": "この備品は貸し出されていません"
 }
 ```
 
