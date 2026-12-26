@@ -33,7 +33,7 @@ class Equipment:
             return False
         due_date_obj = datetime.strptime(self.due_date, '%Y-%m-%d').date()
         days_until_due = (due_date_obj - datetime.now().date()).days
-        return 0 <= days_until_due <= 3
+        return 0 <= days_until_due <= 7
 
     def record_borrow_event(self, borrowed_by: str, due_date: str):
         self.history.append({

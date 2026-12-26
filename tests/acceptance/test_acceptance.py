@@ -256,13 +256,13 @@ class TestEquipmentHistoryAcceptance:
 
 
 class TestDueSoonEquipmentAcceptance:
-    """Test: 返却期限が3日以内の備品を GET /api/equipment/due-soon で取得"""
+    """Test: 返却期限が7日以内の備品を GET /api/equipment/due-soon で取得"""
 
-    def test_返却期限が3日以内の備品を取得_複数貸し出してから_3日以内のもだけが返る(self, client):
+    def test_返却期限が7日以内の備品を取得_複数貸し出してから_7日以内のもだけが返る(self, client):
         today = datetime.now()
         due_in_1_day = (today + timedelta(days=1)).strftime('%Y-%m-%d')
-        due_in_3_days = (today + timedelta(days=3)).strftime('%Y-%m-%d')
-        due_in_4_days = (today + timedelta(days=4)).strftime('%Y-%m-%d')
+        due_in_7_days = (today + timedelta(days=7)).strftime('%Y-%m-%d')
+        due_in_8_days = (today + timedelta(days=8)).strftime('%Y-%m-%d')
 
         client.post(
             '/api/equipment/eq1/borrow',
@@ -270,11 +270,11 @@ class TestDueSoonEquipmentAcceptance:
         )
         client.post(
             '/api/equipment/eq2/borrow',
-            json={'borrowed_by': 'Bob', 'due_date': due_in_3_days}
+            json={'borrowed_by': 'Bob', 'due_date': due_in_7_days}
         )
         client.post(
             '/api/equipment/eq3/borrow',
-            json={'borrowed_by': 'Charlie', 'due_date': due_in_4_days}
+            json={'borrowed_by': 'Charlie', 'due_date': due_in_8_days}
         )
 
         response = client.get('/api/equipment/due-soon')
