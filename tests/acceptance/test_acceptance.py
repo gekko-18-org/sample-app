@@ -253,3 +253,65 @@ class TestEquipmentHistoryAcceptance:
         assert response.status_code == 404
         data = response.get_json()
         assert 'error' in data
+
+
+class TestBorrowerEquipmentAcceptance:
+    """Test: ある人が借りている備品を GET /api/equipment/borrowed-by/<borrower_name> で取得"""
+
+    def test_ある人が借りている備品を取得__1つ貸し出してから_その人が借りた備品だけが返る(self, client):
+        tomorrow = (datetime.now() + timedelta(days=1)).strftime('%Y-%m-%d')
+        client.post(
+            '/api/equipment/eq1/borrow',
+            json={'borrowed_by': 'Alice', 'due_date': tomorrow}
+        )
+        response = client.get('/api/equipment/borrowed-by/Alice')
+        assert response.status_code == 200
+        data = response.get_json()
+        assert isinstance(data, list)
+        assert len(data) == 1
+        assert data[0]['id'] == 'eq1'
+        assert data[0]['borrowed_by'] == 'Alice'
+
+    def test_複数人が借りている場合_指定した人だけの備品が返る(self, client):
+        tomorrow = (datetime.now() + timedelta(days=1)).strftime('%Y-%m-%d')
+        client.post(
+            '/api/equipment/eq1/borrow',
+            json={'borrowed_by': 'Alice', 'due_date': tomorrow}
+        )
+        client.post(
+            '/api/equipment/eq2/borrow',
+            json={'borrowed_by': 'Bob', 'due_date': tomorrow}
+        )
+        response = client.get('/api/equipment/borrowed-by/Alice')
+        assert response.status_code == 200
+        data = response.get_json()
+        assert len(data) == 1
+        assert data[0]['id'] == 'eq1'
+        assert data[0]['borrowed_by'] == 'Alice'
+
+    def test_誰も借りていない人で取得__空のリストが返る(self, client):
+        response = client.get('/api/equipment/borrowed-by/Charlie')
+        assert response.status_code == 200
+        data = response.get_json()
+        assert isinstance(data, list)
+        assert len(data) == 0
+
+    def test_複数の備品を借りている場合_全ての備品が返る(self, client):
+        tomorrow = (datetime.now() + timedelta(days=1)).strftime('%Y-%m-%d')
+        client.post(
+            '/api/equipment/eq1/borrow',
+            json={'borrowed_by': 'Alice', 'due_date': tomorrow}
+        )
+        client.post(
+            '/api/equipment/eq2/borrow',
+            json={'borrowed_by': 'Alice', 'due_date': tomorrow}
+        )
+        response = client.get('/api/equipment/borrowed-by/Alice')
+        assert response.status_code == 200
+        data = response.get_json()
+        assert len(data) == 2
+        eq_ids = [item['id'] for item in data]
+        assert 'eq1' in eq_ids
+        assert 'eq2' in eq_ids
+        for item in data:
+            assert item['borrowed_by'] == 'Alice'

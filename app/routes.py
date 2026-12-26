@@ -146,6 +146,17 @@ def list_overdue_equipment():
     return jsonify(overdue)
 
 
+@equipment_bp.route('/borrowed-by/<borrower_name>', methods=['GET'])
+def list_borrowed_by(borrower_name):
+    """指定した人が借りている備品一覧を取得"""
+    borrowed = [
+        equipment.to_dict()
+        for equipment in equipment_database.values()
+        if equipment.borrowed_by == borrower_name
+    ]
+    return jsonify(borrowed)
+
+
 @equipment_bp.route('/<equipment_id>/extend-due-date', methods=['POST'])
 def extend_due_date(equipment_id):
     """備品の返却期限を延長する"""
