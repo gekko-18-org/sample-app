@@ -71,6 +71,10 @@ def borrow_equipment(equipment_id):
     if due_date_obj.date() < datetime.now().date():
         return jsonify({'error': '返却期限は今日以降の日付を指定してください'}), 400
 
+    borrowing = [e for e in equipment_database.values() if e.borrowed_by == borrowed_by]
+    if len(borrowing) > 3:
+        return jsonify({'error': '同時に借りられる数の上限に達しています'}), 400
+
     equipment.borrowed_by = borrowed_by
     equipment.due_date = due_date
     equipment.record_borrow_event(borrowed_by, due_date)

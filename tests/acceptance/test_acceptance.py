@@ -253,3 +253,23 @@ class TestEquipmentHistoryAcceptance:
         assert response.status_code == 404
         data = response.get_json()
         assert 'error' in data
+
+
+class TestBorrowLimitAcceptance:
+    """Test: 1 人が同時に借りられる数の上限"""
+
+    def test_上限まで借りている人がもう1つ借りる__断る(self, client):
+        for equipment_id in ('eq1', 'eq2', 'eq3', 'eq4'):
+            assert client.post(f'/api/equipment/{equipment_id}/borrow', json={'borrowed_by': 'Alice', 'due_date': (datetime.now() + timedelta(days=1)).strftime('%Y-%m-%d')}).status_code == 201
+        assert client.post('/api/equipment/eq5/borrow', json={'borrowed_by': 'Alice', 'due_date': (datetime.now() + timedelta(days=1)).strftime('%Y-%m-%d')}).status_code == 400
+
+    def test_上限まで借りている人が1つ返してから借りる__借りられる(self, client):
+        for equipment_id in ('eq1', 'eq2', 'eq3', 'eq4'):
+            client.post(f'/api/equipment/{equipment_id}/borrow', json={'borrowed_by': 'Alice', 'due_date': (datetime.now() + timedelta(days=1)).strftime('%Y-%m-%d')})
+        client.post('/api/equipment/eq1/return')
+        assert client.post('/api/equipment/eq5/borrow', json={'borrowed_by': 'Alice', 'due_date': (datetime.now() + timedelta(days=1)).strftime('%Y-%m-%d')}).status_code == 201
+
+    def test_ほかの人が上限まで借りている__借りられる(self, client):
+        for equipment_id in ('eq1', 'eq2', 'eq3'):
+            client.post(f'/api/equipment/{equipment_id}/borrow', json={'borrowed_by': 'Alice', 'due_date': (datetime.now() + timedelta(days=1)).strftime('%Y-%m-%d')})
+        assert client.post('/api/equipment/eq4/borrow', json={'borrowed_by': 'Bob', 'due_date': (datetime.now() + timedelta(days=1)).strftime('%Y-%m-%d')}).status_code == 201
