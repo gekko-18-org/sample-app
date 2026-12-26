@@ -253,3 +253,20 @@ class TestEquipmentHistoryAcceptance:
         assert response.status_code == 404
         data = response.get_json()
         assert 'error' in data
+
+
+class TestBorrowNoteAcceptance:
+    """Test: 貸し出しのときに用途のメモを残す"""
+
+    def test_メモを付けて借りる__備品の詳細にメモが出る(self, client):
+        assert client.post('/api/equipment/eq1/borrow', json={'borrowed_by': 'Alice', 'due_date': (datetime.now() + timedelta(days=1)).strftime('%Y-%m-%d'), 'note': '社内勉強会で使う'}).status_code == 201
+        assert client.get('/api/equipment/eq1').get_json()['note'] == '社内勉強会で使う'
+
+    def test_メモを付けずに借りる__借りられる(self, client):
+        assert client.post('/api/equipment/eq1/borrow', json={'borrowed_by': 'Alice', 'due_date': (datetime.now() + timedelta(days=1)).strftime('%Y-%m-%d')}).status_code == 201
+        assert client.get('/api/equipment/eq1').get_json()['note'] is None
+
+    def test_メモの付いた備品を返す__メモが消える(self, client):
+        client.post('/api/equipment/eq1/borrow', json={'borrowed_by': 'Alice', 'due_date': (datetime.now() + timedelta(days=1)).strftime('%Y-%m-%d'), 'note': '社内勉強会で使う'})
+        client.post('/api/equipment/eq1/return')
+        assert client.get('/api/equipment/eq1').get_json()['note'] is None

@@ -9,6 +9,7 @@ class Equipment:
         self.description = description
         self.borrowed_by: Optional[str] = None
         self.due_date: Optional[str] = None
+        self.note: Optional[str] = None
         self.history: List[Dict[str, Any]] = []
 
     def to_dict(self):
@@ -18,6 +19,7 @@ class Equipment:
             'description': self.description,
             'borrowed_by': self.borrowed_by,
             'due_date': self.due_date,
+            'note': self.note,
             'is_available': self.borrowed_by is None,
             'is_overdue': self.is_overdue(),
         }

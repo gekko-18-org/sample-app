@@ -73,6 +73,7 @@ def borrow_equipment(equipment_id):
 
     equipment.borrowed_by = borrowed_by
     equipment.due_date = due_date
+    equipment.note = data.get('note', '').strip() or None
     equipment.record_borrow_event(borrowed_by, due_date)
 
     return jsonify({
@@ -95,6 +96,7 @@ def return_equipment(equipment_id):
     borrowed_by = equipment.borrowed_by
     equipment.borrowed_by = None
     equipment.due_date = None
+    equipment.note = None
     equipment.record_return_event(borrowed_by)
 
     return jsonify({
