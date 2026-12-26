@@ -29,6 +29,7 @@ class Equipment:
         return due_date_obj < datetime.now().date()
 
     def record_borrow_event(self, borrowed_by: str, due_date: str):
+        self.history = []
         self.history.append({
             'event_type': 'borrowed',
             'timestamp': datetime.now().isoformat(),
@@ -36,11 +37,12 @@ class Equipment:
             'due_date': due_date,
         })
 
-    def record_return_event(self, returned_by: str):
+    def record_return_event(self, returned_by: str, on_time: bool):
         self.history.append({
             'event_type': 'returned',
             'timestamp': datetime.now().isoformat(),
             'returned_by': returned_by,
+            'on_time': on_time,
         })
 
     def record_extend_event(self, new_due_date: str, previous_due_date: str):

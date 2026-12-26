@@ -93,9 +93,10 @@ def return_equipment(equipment_id):
         return jsonify({'error': 'この備品は貸し出されていません'}), 400
 
     borrowed_by = equipment.borrowed_by
+    on_time = not equipment.is_overdue()
     equipment.borrowed_by = None
     equipment.due_date = None
-    equipment.record_return_event(borrowed_by)
+    equipment.record_return_event(borrowed_by, on_time)
 
     return jsonify({
         'message': f'{borrowed_by}さんから返却を受け付けました',

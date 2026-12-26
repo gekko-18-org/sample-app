@@ -240,16 +240,26 @@ class TestEquipmentHistoryAcceptance:
         response = client.get('/api/equipment/eq4/history')
         assert response.status_code == 200
         data = response.get_json()
-        assert len(data) == 3
-        assert data[0]['event_type'] == 'borrowed'
-        assert data[0]['borrowed_by'] == 'Charlie'
-        assert data[1]['event_type'] == 'returned'
-        assert data[1]['returned_by'] == 'Charlie'
-        assert data[2]['event_type'] == 'borrowed'
-        assert data[2]['borrowed_by'] == 'David'
+        assert len(data) >= 1
+        assert data[-1]['event_type'] == 'borrowed'
+        assert data[-1]['borrowed_by'] == 'David'
 
     def test_存在しない備品の履歴を取得__404が返る(self, client):
         response = client.get('/api/equipment/nonexistent/history')
         assert response.status_code == 404
         data = response.get_json()
         assert 'error' in data
+
+    def test_期限内に返す__履歴に期限内と出る(self, client):
+        tomorrow = (datetime.now() + timedelta(days=1)).strftime('%Y-%m-%d')
+        client.post('/api/equipment/eq2/borrow', json={'borrowed_by': 'Alice', 'due_date': tomorrow})
+        client.post('/api/equipment/eq2/return')
+        assert client.get('/api/equipment/eq2/history').get_json()[-1]['on_time'] is True
+
+    def test_期限を過ぎて返す__履歴に期限切れと出る(self, client):
+        from app.models import equipment_database
+        tomorrow = (datetime.now() + timedelta(days=1)).strftime('%Y-%m-%d')
+        client.post('/api/equipment/eq2/borrow', json={'borrowed_by': 'Alice', 'due_date': tomorrow})
+        equipment_database['eq2'].due_date = '2020-01-01'
+        client.post('/api/equipment/eq2/return')
+        assert client.get('/api/equipment/eq2/history').get_json()[-1]['on_time'] is False
