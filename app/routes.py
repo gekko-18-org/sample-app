@@ -168,6 +168,22 @@ def list_borrowed_by(borrower_name):
     return jsonify(borrowed)
 
 
+@equipment_bp.route('/search', methods=['GET'])
+def search_equipment():
+    """備品を名前の一部で検索"""
+    name = request.args.get('name')
+
+    if name is None:
+        return jsonify({'error': '検索キーワード name を指定してください'}), 400
+
+    results = [
+        equipment.to_dict()
+        for equipment in equipment_database.values()
+        if name in equipment.name
+    ]
+    return jsonify(results)
+
+
 @equipment_bp.route('/<equipment_id>/extend-due-date', methods=['POST'])
 def extend_due_date(equipment_id):
     """備品の返却期限を延長する"""

@@ -348,3 +348,52 @@ class TestBorrowerEquipmentAcceptance:
         assert 'eq2' in eq_ids
         for item in data:
             assert item['borrowed_by'] == 'Alice'
+
+
+class TestSearchEquipmentAcceptance:
+    """Test: 備品を名前の一部で検索"""
+
+    def test_プロで検索__プロジェクタが返る(self, client):
+        response = client.get('/api/equipment/search?name=プロ')
+        assert response.status_code == 200
+        data = response.get_json()
+        assert isinstance(data, list)
+        assert len(data) == 1
+        assert data[0]['name'] == 'プロジェクタ'
+
+    def test_スピーカーで検索__スピーカーが返る(self, client):
+        response = client.get('/api/equipment/search?name=スピーカー')
+        assert response.status_code == 200
+        data = response.get_json()
+        assert isinstance(data, list)
+        assert len(data) == 1
+        assert data[0]['name'] == 'スピーカー'
+
+    def test_コードで検索__延長コードが返る(self, client):
+        response = client.get('/api/equipment/search?name=コード')
+        assert response.status_code == 200
+        data = response.get_json()
+        assert isinstance(data, list)
+        assert len(data) == 1
+        assert data[0]['name'] == '延長コード'
+
+    def test_イクで検索__マイクが返る(self, client):
+        response = client.get('/api/equipment/search?name=イク')
+        assert response.status_code == 200
+        data = response.get_json()
+        assert isinstance(data, list)
+        assert len(data) == 1
+        assert data[0]['name'] == 'マイク'
+
+    def test_存在しない名前で検索__空のリストが返る(self, client):
+        response = client.get('/api/equipment/search?name=存在しない')
+        assert response.status_code == 200
+        data = response.get_json()
+        assert isinstance(data, list)
+        assert len(data) == 0
+
+    def test_パラメータなしでアクセス__400で拒否される(self, client):
+        response = client.get('/api/equipment/search')
+        assert response.status_code == 400
+        data = response.get_json()
+        assert 'error' in data
